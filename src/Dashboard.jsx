@@ -14,7 +14,7 @@ const POSITION_COLORS = {
 const METRICS = [['vorp', 'VORP'], ['vors', 'VORS']]
 const PLAYER_METRICS = [...METRICS, ['vorpPerGame', 'VORP/G'], ['vorsPerGame', 'VORS/G']]
 const VALUE_COLUMNS = [
-  ['fantasyPoints', 'Fantasy points'],
+  ['fantasyPoints', 'FP'],
   ['fantasyPointsPerGame', 'Fantasy points/G'],
   ...PLAYER_METRICS,
 ]
@@ -49,54 +49,18 @@ function formatMetric(value) {
 function PositionalInsights({ insights }) {
   return (
     <section aria-label="Positional Insights" className="space-y-4">
-      <h3 className="text-xl font-bold tracking-tight">Positional Insights</h3>
-      <div className="min-w-0 overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table aria-label="Top 25 Overall (VORP/G)" className="w-full min-w-[46rem] text-left text-sm">
-          <caption className="border-b border-slate-200 px-4 py-3 text-left font-semibold text-slate-900">
-            Top 25 Overall (VORP/G)
-          </caption>
-          <thead className="bg-slate-100 text-xs uppercase tracking-wide text-slate-600">
-            <tr>
-              <th scope="col" className="px-4 py-2">Rank</th>
-              <th scope="col" className="px-4 py-2">Player</th>
-              <th scope="col" className="px-4 py-2">Position</th>
-              <th scope="col" className="px-4 py-2">NFL team</th>
-              <th scope="col" className="px-4 py-2">Sleeper team</th>
-              <th scope="col" className="px-4 py-2 text-right">VORP/G</th>
-              <th scope="col" className="px-4 py-2 text-right">VORS/G</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {insights.top25Overall.map((player, index) => (
-              <tr key={player.id} className="even:bg-slate-50">
-                <td className="px-4 py-2 text-slate-600">{index + 1}</td>
-                <th scope="row" className="px-4 py-2 font-medium">{player.name}</th>
-                <td className="px-4 py-2">{player.position}</td>
-                <td className="px-4 py-2">{player.nflTeam ?? 'N/A'}</td>
-                <td className="px-4 py-2">{player.leagueTeam?.name ?? 'Free Agent / Waivers'}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatMetric(player.vorpPerGame)}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{formatMetric(player.vorsPerGame)}</td>
-              </tr>
-            ))}
-            {insights.top25Overall.length === 0 && (
-              <tr><td colSpan="7" className="px-4 py-3 text-slate-600">No VORP/G values available.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {POSITIONS.map((item) => {
           const profile = insights.tierProfiles[item]
           return (
-            <article key={item} aria-label={`${item} tier profile`} className="rounded-lg border border-slate-200 bg-white p-4">
-              <h4 className="font-bold text-slate-900">{item} tier profile</h4>
-              <p className="mt-1 text-sm font-semibold text-blue-800">{profile.label}</p>
-              <dl className="mt-3 space-y-2 text-sm">
-                <div className="flex justify-between gap-2"><dt>Top 10 avg VORP/G</dt><dd className="tabular-nums">{formatMetric(profile.averageVorpPerGame)}</dd></div>
-                <div className="flex justify-between gap-2"><dt>Top 10 avg VORS/G</dt><dd className="tabular-nums">{formatMetric(profile.averageVorsPerGame)}</dd></div>
-                <div className="flex justify-between gap-2"><dt>#1 to #10 VORP/G</dt><dd className="tabular-nums">{formatMetric(profile.vorpDropoff)}</dd></div>
-                <div className="flex justify-between gap-2"><dt>#1 to #10 VORS/G</dt><dd className="tabular-nums">{formatMetric(profile.vorsDropoff)}</dd></div>
+            <article key={item} aria-label={`${item} tier profile`} className="rounded-lg border border-edge bg-surface p-4 text-slate-100">
+              <h4 className="font-bold">{item} tier profile</h4>
+              <p className="mt-1 text-sm font-semibold text-neon-cyan">{profile.label}</p>
+              <dl className="mt-3 space-y-2 text-sm text-slate-300">
+                <div className="flex justify-between gap-2"><dt>Top 10 avg VORP/G</dt><dd className="tabular-nums text-neon-lime">{formatMetric(profile.averageVorpPerGame)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Top 10 avg VORS/G</dt><dd className="tabular-nums text-neon-lime">{formatMetric(profile.averageVorsPerGame)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>#1 to #10 VORP/G</dt><dd className="tabular-nums text-neon-lime">{formatMetric(profile.vorpDropoff)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>#1 to #10 VORS/G</dt><dd className="tabular-nums text-neon-lime">{formatMetric(profile.vorsDropoff)}</dd></div>
               </dl>
             </article>
           )
@@ -107,11 +71,11 @@ function PositionalInsights({ insights }) {
         {POSITIONS.map((item) => {
           const edge = insights.positionalEdges[item]
           return (
-            <article key={item} aria-label={`${item} team positional edge`} className="rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm">
-              <h4 className="font-bold text-blue-950">{item} Edge</h4>
+            <article key={item} aria-label={`${item} team positional edge`} className="rounded-lg border border-edge bg-surface-raised p-4 text-sm text-slate-100">
+              <h4 className="font-bold text-neon-magenta">{item} Edge</h4>
               {edge
                 ? <p className="mt-1">{edge.team.name} (+{edge.value.toFixed(2)} VORP/G vs league avg)</p>
-                : <p className="mt-1 text-slate-600">No starter VORP/G data available.</p>}
+                : <p className="mt-1 text-slate-300">No starter VORP/G data available.</p>}
             </article>
           )
         })}
@@ -193,6 +157,7 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
       if (b == null) return -1
       return sort.direction === 'desc' ? b - a : a - b
     })
+    .slice(0, 50)
 
   function changeSort(field) {
     setSort((current) => ({
@@ -243,7 +208,8 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
       {players.some((player) => player.fantasyPoints == null) && (
         <p className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-4 text-sm text-amber-200">Fantasy points, VORP, and VORS are unavailable without player performance data and league settings.</p>
       )}
-      <div className="overflow-x-auto rounded-xl border border-edge bg-surface shadow-sm" tabIndex="0" role="region" aria-label="Scrollable player values">
+      <PositionalInsights insights={insights} />
+      <div className="max-h-[34rem] overflow-x-auto overflow-y-auto rounded-xl border border-edge bg-surface shadow-sm" tabIndex="0" role="region" aria-label="Scrollable player values">
       <table aria-label="Player values" className="w-full min-w-max text-left text-sm">
         <thead className="bg-surface-raised text-xs uppercase tracking-wide text-slate-300">
           <tr>
@@ -269,7 +235,9 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
               <td className="px-4 py-3">
                 <span className="inline-flex items-center gap-2">
                   {player.leagueTeam?.avatar && <img src={player.leagueTeam.avatar} alt="" className="h-6 w-6 rounded-full object-cover" loading="lazy" />}
-                  {player.leagueTeam?.name ?? (player.teamId == null ? 'Free Agent / Waivers' : `Team ${player.teamId}`)}
+                  {player.teamId == null
+                    ? <><span className="rounded-full border border-neon-magenta/40 bg-neon-magenta/10 px-2 py-0.5 text-xs font-bold text-neon-magenta">FA</span><span>Free Agent</span></>
+                    : player.leagueTeam?.name ?? `Team ${player.teamId}`}
                 </span>
               </td>
               {VALUE_COLUMNS.map(([field]) => (
@@ -289,38 +257,13 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
           <RankedTable key={metric} title={`Top players overall by ${label}`} entries={insights.topPlayers[metric]} metric={metric} label={label} />
         ))}
         </div>
-        <h3 className="text-xl font-bold tracking-tight">Top players by position</h3>
-        {POSITIONS.map((item) => (
-          <section key={item} aria-label={`Top ${item} players`} className="space-y-3">
-            <h4 className="text-base font-bold text-neon-magenta">{item}</h4>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {PLAYER_METRICS.map(([metric, label]) => (
-              <RankedTable key={metric} title={`Top ${item} players by ${label}`} entries={insights.positionPlayers[item][metric]} metric={metric} label={label} />
-            ))}
-            </div>
-          </section>
-        ))}
         <h3 className="text-xl font-bold tracking-tight">Top teams</h3>
         <div className="grid gap-4 md:grid-cols-2">
         {METRICS.map(([metric, label]) => (
           <RankedTable key={metric} title={`Top teams by ${label}`} entries={insights.topTeams[metric]} metric={metric} label={label} />
         ))}
         </div>
-        <h3 className="text-xl font-bold tracking-tight">Largest positional advantage</h3>
-        <div className="grid gap-4 md:grid-cols-2">
-        {METRICS.map(([metric, label]) => {
-          const advantage = insights.positionalAdvantages[metric]
-          return (
-            <p key={metric} aria-label={`Largest positional advantage by ${label}`} className="rounded-lg border border-edge bg-surface-raised p-4 text-sm font-medium text-slate-100">
-              {label}: {advantage
-                ? `${advantage.team.name} at ${advantage.position} (${advantage.value.toFixed(2)} above league average)`
-                : 'No team data available.'}
-            </p>
-          )
-        })}
-        </div>
       </section>
-      <PositionalInsights insights={insights} />
     </section>
   )
 }

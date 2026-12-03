@@ -32,7 +32,10 @@ test('keeps the player table keyboard-scrollable and indicates the selected sort
   const scrollRegion = screen.getByRole('region', { name: 'Scrollable player values' })
   expect(scrollRegion.tabIndex).toBe(0)
   expect(scrollRegion.className).toContain('overflow-x-auto')
+  expect(scrollRegion.className).toContain('overflow-y-auto')
+  expect(scrollRegion.className).toContain('max-h-[34rem]')
   expect(within(scrollRegion).getByRole('table', { name: 'Player values' })).toBeTruthy()
+  expect(within(scrollRegion).getByRole('columnheader', { name: 'FP' })).toBeTruthy()
   const sortButton = within(scrollRegion).getByRole('button', { name: 'VORP' })
   expect(sortButton.textContent).toContain('↓')
   fireEvent.click(sortButton)
@@ -79,10 +82,10 @@ test('sorts each value in both directions and keeps unavailable values last', ()
   expect(playerOrder()[0]).toBe('Quarterback Three')
   expect(playerOrder().at(-1)).toBe('Unknown Player')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Fantasy points' }))
+  fireEvent.click(screen.getByRole('button', { name: 'FP' }))
   expect(playerOrder()[0]).toBe('Quarterback One')
-  expect(screen.getByRole('columnheader', { name: 'Fantasy points' }).getAttribute('aria-sort')).toBe('descending')
-  fireEvent.click(screen.getByRole('button', { name: 'Fantasy points' }))
+  expect(screen.getByRole('columnheader', { name: 'FP' }).getAttribute('aria-sort')).toBe('descending')
+  fireEvent.click(screen.getByRole('button', { name: 'FP' }))
   expect(playerOrder()[0]).toBe('Quarterback Three')
   expect(playerOrder().at(-1)).toBe('Unknown Player')
 
@@ -130,8 +133,6 @@ test('displays and sorts per-game values and ranks players without changing seas
   for (const label of ['VORP/G', 'VORS/G']) {
     expect(within(summary.getByRole('table', { name: `Top players overall by ${label}` }))
       .getAllByRole('rowheader')[0].textContent).toBe('Quarterback Three')
-    expect(within(summary.getByRole('table', { name: `Top QB players by ${label}` }))
-      .getAllByRole('rowheader')[0].textContent).toBe('Quarterback Three')
     fireEvent.click(screen.getByRole('button', { name: label }))
     expect(playerOrder()[0]).toBe('Quarterback Three')
     fireEvent.click(screen.getByRole('button', { name: label }))
@@ -145,7 +146,7 @@ test('displays and sorts per-game values and ranks players without changing seas
   expect(row('Quarterback One').getByText('-4.00')).toBeTruthy()
 })
 
-test('displays overall and positional player rankings, team totals, and positional advantage', () => {
+test('displays overall player rankings and team totals', () => {
   const data = {
     ...leagueData,
     league: { total_rosters: 2 },
@@ -178,15 +179,11 @@ test('displays overall and positional player rankings, team totals, and position
     .getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
     'A Quarterback', 'B Running Back', 'B Receiver',
   ])
-  expect(within(summary.getByRole('table', { name: 'Top QB players by VORP' }))
-    .getAllByRole('rowheader').map((header) => header.textContent)[0]).toBe('A Quarterback')
   expect(within(summary.getByRole('table', { name: 'Top teams by VORP' }))
     .getAllByRole('rowheader').map((header) => header.textContent)[0]).toBe('Team B')
-  expect(summary.getByLabelText('Largest positional advantage by VORP').textContent)
-    .toContain('Team A at QB')
 })
 
-test('displays the top 25, per-position tier profiles, and team positional edges', () => {
+test('shows only dark tier profile and team edge tiles above the player table', () => {
   const players = Object.fromEntries(
     ['QB', 'RB'].flatMap((position) => Array.from({ length: 10 }, (_, index) => {
       const id = `${position.toLowerCase()}${index}`
@@ -219,13 +216,25 @@ test('displays the top 25, per-position tier profiles, and team positional edges
   }} />)
 
   const section = screen.getByRole('region', { name: 'Positional Insights' })
-  const top25 = within(section).getByRole('table', { name: 'Top 25 Overall (VORP/G)' })
-  expect(within(top25).getAllByRole('row')).toHaveLength(21)
-  expect(within(top25).getByRole('columnheader', { name: 'VORS/G' })).toBeTruthy()
-  expect(within(top25).getAllByRole('row')[1].textContent).toContain('NFL')
-  expect(within(top25).getAllByRole('row')[1].textContent).toContain('Team B')
+  expect(screen.queryByRole('table', { name: 'Top 25 Overall (VORP/G)' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Top players by position' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Largest positional advantage' })).toBeNull()
+  for (const position of ['QB', 'RB', 'WR', 'TE', 'K']) {
+    expect(screen.queryByRole('region', { name: `Top ${position} players` })).toBeNull()
+    for (const metric of ['VORP', 'VORS', 'VORP/G', 'VORS/G']) {
+      expect(screen.queryByRole('table', { name: `Top ${position} players by ${metric}` })).toBeNull()
+    }
+  }
+  for (const metric of ['VORP', 'VORS']) {
+    expect(screen.queryByLabelText(`Largest positional advantage by ${metric}`)).toBeNull()
+  }
   expect(within(section).getByLabelText('QB tier profile').textContent).toContain('Top 10 avg VORP/G')
   expect(within(section).getByLabelText('RB team positional edge').textContent).toContain('Edge')
+  expect(within(section).getByLabelText('QB tier profile').className).toContain('bg-surface')
+  expect(within(section).getByLabelText('RB team positional edge').className).toContain('bg-surface-raised')
+  expect(within(section).getByLabelText('QB tier profile').className).not.toContain('bg-white')
+  expect(section.compareDocumentPosition(screen.getByRole('table', { name: 'Player values' }))
+    & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 const rosters = [
@@ -286,9 +295,11 @@ test('lists every league team and displays NFL teams, preferred team names, and 
   expect(row('Quarterback Two').getByRole('presentation').getAttribute('src')).toBe('https://sleepercdn.com/avatars/thumbs/team-b-avatar')
   expect(row('Kicker').getByText('Team 4')).toBeTruthy()
   expect(row('Kicker').queryByRole('presentation')).toBeNull()
-  expect(row('Quarterback Three').getByText('Free Agent / Waivers')).toBeTruthy()
+  expect(row('Quarterback Three').getByText('Free Agent')).toBeTruthy()
+  expect(row('Quarterback Three').getByText('FA')).toBeTruthy()
   expect(row('Quarterback Three').getByText('N/A')).toBeTruthy()
   expect(row('Quarterback Three').queryByRole('presentation')).toBeNull()
+  expect(row('Quarterback One').queryByText('FA')).toBeNull()
   fireEvent.change(teamSelect, { target: { value: '1' } })
   expect(playerOrder()).toEqual(expect.arrayContaining(['Quarterback One', 'Running Back One', 'Receiver', 'Tight End']))
   expect(playerOrder()).toHaveLength(4)
@@ -314,8 +325,8 @@ test('intersects team and position filters while preserving sorting, replacement
   const summaries = screen.getByRole('region', { name: 'Summary insights' })
   fireEvent.change(screen.getByLabelText('Replacement-level method'), { target: { value: 'free-agent' } })
   const summaryBeforeFiltering = summaries.textContent
-  fireEvent.click(screen.getByRole('button', { name: 'Fantasy points' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Fantasy points' }))
+  fireEvent.click(screen.getByRole('button', { name: 'FP' }))
+  fireEvent.click(screen.getByRole('button', { name: 'FP' }))
   const teamSelect = screen.getByLabelText('League team')
   const positionSelect = screen.getByLabelText('Position')
 
@@ -334,7 +345,29 @@ test('intersects team and position filters while preserving sorting, replacement
   fireEvent.change(teamSelect, { target: { value: 'All' } })
   expect(playerOrder()[0]).toBe('Quarterback Three')
   expect(playerOrder().at(-1)).toBe('Kicker')
-  expect(screen.getByRole('columnheader', { name: 'Fantasy points' }).getAttribute('aria-sort')).toBe('ascending')
+  expect(screen.getByRole('columnheader', { name: 'FP' }).getAttribute('aria-sort')).toBe('ascending')
   expect(screen.getByLabelText('Replacement-level method').value).toBe('free-agent')
   expect(summaries.textContent).toBe(summaryBeforeFiltering)
+})
+
+test('limits rows to the first 50 after applying the current sort order', () => {
+  const players = Object.fromEntries(Array.from({ length: 60 }, (_, index) => {
+    const id = `qb-${index}`
+    return [id, {
+      full_name: `Quarterback ${index}`,
+      position: 'QB',
+      stats: { pass_yd: index + 1 },
+    }]
+  }))
+  render(<Dashboard leagueData={{ ...leagueData, players }} />)
+
+  expect(playerOrder()).toHaveLength(50)
+  expect(playerOrder()[0]).toBe('Quarterback 59')
+  expect(playerOrder().at(-1)).toBe('Quarterback 10')
+
+  fireEvent.click(screen.getByRole('button', { name: 'FP' }))
+  fireEvent.click(screen.getByRole('button', { name: 'FP' }))
+  expect(playerOrder()).toHaveLength(50)
+  expect(playerOrder()[0]).toBe('Quarterback 0')
+  expect(playerOrder().at(-1)).toBe('Quarterback 49')
 })
