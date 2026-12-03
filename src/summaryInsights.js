@@ -15,30 +15,36 @@ function sum(entries, metric) {
   return values.length ? values.reduce((total, value) => total + value, 0) : null
 }
 
-export function calculateSummaryInsights(players, rosters = [], users = []) {
+export function getLeagueTeams(rosters = [], users = []) {
   const usersById = new Map(
     users.filter((user) => user?.user_id != null)
       .map((user) => [String(user.user_id), user]),
   )
-  const teamsByRosterId = new Map()
-  const teamsByOwnerId = new Map()
-  const teams = []
 
-  rosters.forEach((roster, index) => {
+  return rosters.map((roster, index) => {
     const ownerId = roster.owner_id ?? null
     const owner = ownerId == null ? null : usersById.get(String(ownerId))
     const id = roster.roster_id ?? ownerId ?? index
-    const team = {
+    return {
       id: String(id),
-      name: owner?.display_name || owner?.username || (ownerId == null ? null : String(ownerId)) ||
+      name: owner?.metadata?.team_name || owner?.display_name || owner?.username || (ownerId == null ? null : String(ownerId)) ||
         `Team ${roster.roster_id ?? index + 1}`,
+      avatar: owner?.metadata?.avatar ||
+        (owner?.avatar ? `https://sleepercdn.com/avatars/thumbs/${encodeURIComponent(owner.avatar)}` : null),
       ownerId,
       rosterId: roster.roster_id ?? null,
-      members: [],
     }
-    teams.push(team)
+  })
+}
+
+export function calculateSummaryInsights(players, rosters = [], users = []) {
+  const teamsByRosterId = new Map()
+  const teamsByOwnerId = new Map()
+  const teams = getLeagueTeams(rosters, users).map((team) => ({ ...team, members: [] }))
+
+  teams.forEach((team) => {
     if (team.rosterId != null) teamsByRosterId.set(String(team.rosterId), team)
-    if (ownerId != null) teamsByOwnerId.set(String(ownerId), team)
+    if (team.ownerId != null) teamsByOwnerId.set(String(team.ownerId), team)
   })
 
   players.forEach((player) => {

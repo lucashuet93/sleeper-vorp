@@ -40,10 +40,10 @@ test('loads and refreshes the dashboard, retaining the last successful data on f
         return Promise.resolve(response({ league_id: '123', season, total_rosters: 1, roster_positions: ['QB'], scoring_settings: { pass_yd: 1 } }))
       }
       if (url.endsWith('/state/nfl')) return Promise.resolve(response({ season }))
-      if (url.endsWith('/users')) return Promise.resolve(response([{ user_id: 'u', display_name: 'Team' }]))
+      if (url.endsWith('/users')) return Promise.resolve(response([{ user_id: 'u', display_name: 'Owner', metadata: { team_name: 'Team' } }]))
       if (url.endsWith('/rosters')) return Promise.resolve(response([{ roster_id: 1, owner_id: 'u', players: ['p1'] }]))
       if (url.endsWith('/players/nfl')) return Promise.resolve(response({
-        p1: { position: 'QB', full_name: 'First QB' },
+        p1: { position: 'QB', full_name: 'First QB', team: 'BUF' },
         p2: { position: 'QB', full_name: 'Second QB' },
       }))
       if (url.includes('/stats/nfl/')) return Promise.resolve(response(invalidStats ?? [
@@ -64,7 +64,10 @@ test('loads and refreshes the dashboard, retaining the last successful data on f
     expect(global.fetch.mock.calls.filter(([url]) => url.includes('/stats/nfl/'))).toHaveLength(1)
     const timestamp = dashboard.querySelector('time')
     expect(timestamp.dateTime).toBe('2025-09-01T12:00:00.000Z')
-    fireEvent.click(within(dashboard).getByRole('button', { name: 'QB' }))
+    expect(within(values()).getByText('BUF')).toBeTruthy()
+    fireEvent.change(within(dashboard).getByLabelText('Position'), { target: { value: 'QB' } })
+    fireEvent.change(within(dashboard).getByLabelText('League team'), { target: { value: '1' } })
+    expect(within(values()).queryByText('Second QB')).toBeNull()
     fireEvent.change(within(dashboard).getByLabelText('Replacement-level method'), { target: { value: 'free-agent' } })
     fireEvent.click(within(dashboard).getByRole('button', { name: 'Fantasy points' }))
 
@@ -77,7 +80,10 @@ test('loads and refreshes the dashboard, retaining the last successful data on f
     await act(async () => finishRefresh())
     await waitFor(() => expect(within(values()).getByText('200.00')).toBeTruthy())
     expect(timestamp.dateTime).toBe('2025-09-01T13:00:00.000Z')
-    expect(within(dashboard).getByRole('button', { name: 'QB' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(dashboard).getByLabelText('Position').value).toBe('QB')
+    expect(within(dashboard).getByLabelText('League team').value).toBe('1')
+    expect(within(values()).getByText('Team')).toBeTruthy()
+    expect(within(values()).queryByText('Second QB')).toBeNull()
     expect(within(dashboard).getByLabelText('Replacement-level method').value).toBe('free-agent')
     expect(within(values()).getByRole('columnheader', { name: 'Fantasy points' }).getAttribute('aria-sort')).toBe('descending')
     expect(within(within(dashboard).getByRole('table', { name: 'Top players overall by VORP' })).getByText('150.00')).toBeTruthy()

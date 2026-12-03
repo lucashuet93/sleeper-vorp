@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { calculateVorp } from './vorp.js'
 import { calculateVors } from './vors.js'
-import { calculateSummaryInsights } from './summaryInsights.js'
+import { calculateSummaryInsights, getLeagueTeams } from './summaryInsights.js'
 
 const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K']
 const METRICS = [['vorp', 'VORP'], ['vors', 'VORS']]
@@ -37,8 +37,13 @@ function RankedTable({ entries, metric, label, title }) {
 
 function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
   const [position, setPosition] = useState('All')
+  const [team, setTeam] = useState('All')
   const [method, setMethod] = useState('rank-based')
   const [sort, setSort] = useState({ field: 'vorp', direction: 'desc' })
+  const teams = useMemo(
+    () => getLeagueTeams(leagueData.rosters, leagueData.users),
+    [leagueData.rosters, leagueData.users],
+  )
 
   const players = useMemo(() => {
     const directory = leagueData.players ?? {}
@@ -74,6 +79,7 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
         id,
         name: player.full_name || [player.first_name, player.last_name].filter(Boolean).join(' ') || id,
         position: player.position.toUpperCase(),
+        nflTeam: player.team || 'N/A',
         fantasyPoints: values[id]?.fantasyPoints ?? null,
         fantasyPointsPerGame: values[id]?.fantasyPointsPerGame ?? null,
         vorp: values[id]?.vorp ?? null,
@@ -81,8 +87,11 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
         vorpPerGame: values[id]?.vorpPerGame ?? null,
         vorsPerGame: values[id]?.vorsPerGame ?? null,
         teamId: player.roster?.rosterId ?? player.roster?.ownerId ?? null,
+        leagueTeam: teams.find((entry) => player.roster?.rosterId != null
+          ? String(entry.rosterId) === String(player.roster.rosterId)
+          : player.roster?.ownerId != null && String(entry.ownerId) === String(player.roster.ownerId)),
       }))
-  }, [leagueData, method])
+  }, [leagueData, method, teams])
   const insights = useMemo(
     () => calculateSummaryInsights(players, leagueData.rosters, leagueData.users),
     [players, leagueData.rosters, leagueData.users],
@@ -90,6 +99,8 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
 
   const visiblePlayers = players
     .filter((player) => position === 'All' || player.position === position)
+    .filter((player) => team === 'All' ||
+      (team === 'free-agent' ? player.teamId == null : player.leagueTeam?.id === team))
     .sort((left, right) => {
       const a = left[sort.field]
       const b = right[sort.field]
@@ -127,12 +138,21 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
       </div>
       </div>
 
-      <div aria-label="Filter by position" className="flex flex-wrap gap-2">
-        {['All', ...POSITIONS].map((item) => (
-          <button key={item} type="button" aria-pressed={position === item} onClick={() => setPosition(item)} className={`rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${position === item ? 'bg-blue-700 text-white' : 'border border-slate-300 bg-white text-slate-700 hover:bg-blue-50'}`}>
-            {item}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-3">
+        <div>
+          <label htmlFor="position-filter" className="mb-1 block text-sm font-semibold text-slate-700">Position</label>
+          <select id="position-filter" value={position} onChange={(event) => setPosition(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
+            {['All', ...POSITIONS].map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="team-filter" className="mb-1 block text-sm font-semibold text-slate-700">League team</label>
+          <select id="team-filter" value={team} onChange={(event) => setTeam(event.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-blue-600">
+            <option value="All">All teams</option>
+            {teams.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            <option value="free-agent">Free Agents/Waivers</option>
+          </select>
+        </div>
       </div>
 
       {players.some((player) => player.fantasyPoints == null) && (
@@ -144,6 +164,8 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
           <tr>
             <th scope="col" className="px-4 py-3">Player</th>
             <th scope="col" className="px-4 py-3">Position</th>
+            <th scope="col" className="px-4 py-3">NFL team</th>
+            <th scope="col" className="px-4 py-3">League team</th>
             {VALUE_COLUMNS.map(([field, label]) => (
               <th key={field} scope="col" aria-sort={sort.field === field ? (sort.direction === 'desc' ? 'descending' : 'ascending') : 'none'} className="px-4 py-3 text-right">
                 <button type="button" onClick={() => changeSort(field)} className="rounded text-blue-800 hover:text-blue-950 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
@@ -158,6 +180,13 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
             <tr key={player.id} className="even:bg-slate-50 hover:bg-blue-50">
               <th scope="row" className="px-4 py-3 font-semibold">{player.name}</th>
               <td className="px-4 py-3 text-slate-600">{player.position}</td>
+              <td className="px-4 py-3 text-slate-600">{player.nflTeam}</td>
+              <td className="px-4 py-3">
+                <span className="inline-flex items-center gap-2">
+                  {player.leagueTeam?.avatar && <img src={player.leagueTeam.avatar} alt="" className="h-6 w-6 rounded-full object-cover" loading="lazy" />}
+                  {player.leagueTeam?.name ?? (player.teamId == null ? 'Free Agent / Waivers' : `Team ${player.teamId}`)}
+                </span>
+              </td>
               {VALUE_COLUMNS.map(([field]) => (
                 <td key={field} className="px-4 py-3 text-right tabular-nums">{player[field] == null ? '—' : player[field].toFixed(2)}</td>
               ))}
@@ -166,7 +195,7 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
         </tbody>
       </table>
       </div>
-      {visiblePlayers.length === 0 && <p className="text-sm text-slate-600">No players found for this position.</p>}
+      {visiblePlayers.length === 0 && <p className="text-sm text-slate-600">No players found for these filters.</p>}
 
       <section aria-label="Summary insights" className="space-y-6">
         <h3 className="text-xl font-bold tracking-tight">Top players overall</h3>
