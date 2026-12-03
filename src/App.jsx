@@ -4,8 +4,8 @@ import Dashboard from './Dashboard.jsx'
 
 export const LeagueDataContext = createContext(null)
 
-const fieldClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-blue-600'
-const buttonClass = 'rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+const fieldClass = 'w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-slate-100 shadow-sm focus:outline-2 focus:outline-offset-2 focus:outline-neon-cyan'
+const buttonClass = 'rounded-lg bg-neon-cyan px-4 py-2 text-sm font-semibold text-midnight shadow-sm hover:bg-cyan-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-cyan disabled:cursor-not-allowed disabled:opacity-50'
 
 function App() {
   const [username, setUsername] = useState('')
@@ -124,12 +124,12 @@ function App() {
     <LeagueDataContext.Provider value={leagueData}>
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <header>
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Fantasy football analytics</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Sleeper VORP</h1>
+        <p className="text-sm font-semibold uppercase tracking-wide text-neon-cyan">Fantasy football analytics</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-100">Sleeper VORP</h1>
       </header>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-xl border border-edge bg-surface p-5 shadow-sm sm:flex-row sm:items-end">
         <div className="w-full sm:max-w-sm">
-        <label htmlFor="sleeper-username" className="mb-1 block text-sm font-semibold text-slate-700">Sleeper username</label>
+        <label htmlFor="sleeper-username" className="mb-1 block text-sm font-semibold text-slate-300">Sleeper username</label>
         <input
           id="sleeper-username"
           className={fieldClass}
@@ -150,16 +150,16 @@ function App() {
         </button>
       </form>
 
-      {loading && <p role="status" className="text-sm text-slate-600">Loading your leagues…</p>}
-      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+      {loading && <p role="status" className="text-sm text-slate-300">Loading your leagues…</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-400/10 p-4 text-sm text-red-200">{error}</p>}
       {!loading && !error && hasSearched && leagues.length === 0 && (
-        <p role="status" className="text-sm text-slate-600">No leagues found for this Sleeper username.</p>
+        <p role="status" className="text-sm text-slate-300">No leagues found for this Sleeper username.</p>
       )}
 
       {leagues.length > 0 && !confirmedSelection && (
-        <section aria-label="League and season selection" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:flex-wrap">
+        <section aria-label="League and season selection" className="flex flex-col gap-3 rounded-xl border border-edge bg-surface p-5 shadow-sm sm:flex-row sm:items-end sm:flex-wrap">
           <div className="w-full sm:w-64">
-          <label htmlFor="league" className="mb-1 block text-sm font-semibold text-slate-700">League</label>
+          <label htmlFor="league" className="mb-1 block text-sm font-semibold text-slate-300">League</label>
           <select
             id="league"
             className={fieldClass}
@@ -182,7 +182,7 @@ function App() {
 
           {selectedLeague && (
             <div className="w-full sm:w-40">
-              <label htmlFor="season" className="mb-1 block text-sm font-semibold text-slate-700">Season</label>
+              <label htmlFor="season" className="mb-1 block text-sm font-semibold text-slate-300">Season</label>
               <select
                 id="season"
                 className={fieldClass}
@@ -214,15 +214,15 @@ function App() {
           >
             Continue
           </button>
-          {loadingLeague && <p role="status" className="text-sm text-slate-600">Loading league data…</p>}
+          {loadingLeague && <p role="status" className="text-sm text-slate-300">Loading league data…</p>}
         </section>
       )}
 
       {confirmedSelection && leagueData && (
         <>
-          <div className="rounded-xl border border-blue-100 bg-blue-50 px-5 py-4">
-            <p className="text-xl font-bold text-slate-900">League: {confirmedSelection.leagueName}</p>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+          <div className="rounded-xl border border-edge bg-surface-raised px-5 py-4">
+            <p className="text-xl font-bold text-slate-100">League: {confirmedSelection.leagueName}</p>
+            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-300">
               <p>Season: {confirmedSelection.season}</p>
               <p>League ID: {confirmedSelection.leagueId}</p>
             </div>
