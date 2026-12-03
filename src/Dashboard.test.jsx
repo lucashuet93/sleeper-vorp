@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import Dashboard from './Dashboard.jsx'
+import { labelPlayersByRoster } from './sleeperApi.js'
 
 const leagueData = {
   league: { total_rosters: 1 },
@@ -36,9 +37,11 @@ test('keeps the player table keyboard-scrollable and indicates the selected sort
   expect(sortButton.textContent).toContain('↓')
   fireEvent.click(sortButton)
   expect(sortButton.textContent).toContain('↑')
-  expect(screen.getByRole('button', { name: 'All' }).className).toContain('bg-blue-700')
-  fireEvent.click(screen.getByRole('button', { name: 'QB' }))
-  expect(screen.getByRole('button', { name: 'QB' }).className).toContain('bg-blue-700')
+  const position = screen.getByRole('combobox', { name: 'Position' })
+  expect([...position.options].map((option) => option.textContent)).toEqual(['All', 'QB', 'RB', 'WR', 'TE', 'K'])
+  expect(position.value).toBe('All')
+  fireEvent.change(position, { target: { value: 'QB' } })
+  expect(position.value).toBe('QB')
 })
 
 test('displays calculated values and filters positions without recalculating baselines', () => {
@@ -49,14 +52,14 @@ test('displays calculated values and filters positions without recalculating bas
   expect(row('Unknown Player').getAllByText('—')).toHaveLength(6)
   expect(screen.getByText(/unavailable without player performance data/)).toBeTruthy()
 
-  fireEvent.click(screen.getByRole('button', { name: 'QB' }))
-  expect(screen.getByRole('button', { name: 'QB' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'QB' } })
+  expect(screen.getByLabelText('Position').value).toBe('QB')
   expect(within(screen.getByRole('table', { name: 'Player values' }))
     .queryByRole('row', { name: /Running Back One/ })).toBeNull()
   expect(row('Quarterback One').getAllByText('30.00')).toHaveLength(2)
-  fireEvent.click(screen.getByRole('button', { name: 'TE' }))
-  expect(screen.getByText('No players found for this position.')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'All' }))
+  fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'TE' } })
+  expect(screen.getByText('No players found for these filters.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Position'), { target: { value: 'All' } })
   expect(row('Running Back One').getByRole('rowheader')).toBeTruthy()
 })
 
@@ -181,4 +184,97 @@ test('displays overall and positional player rankings, team totals, and position
     .getAllByRole('rowheader').map((header) => header.textContent)[0]).toBe('Team B')
   expect(summary.getByLabelText('Largest positional advantage by VORP').textContent)
     .toContain('Team A at QB')
+})
+
+const rosters = [
+  { roster_id: 1, owner_id: 'a', players: ['q1', 'r1'], reserve: ['te'], taxi: ['wr'] },
+  { roster_id: 2, owner_id: 'b', players: ['q2'] },
+  { roster_id: 3, owner_id: 'c', players: [] },
+  { roster_id: 4, owner_id: null, players: ['k'] },
+]
+const users = [
+  { user_id: 'a', display_name: 'Owner A', username: 'owner-a', metadata: { team_name: 'Team A', avatar: 'https://example.com/team-a.png' }, avatar: 'unused-avatar' },
+  { user_id: 'b', display_name: 'Team B', avatar: 'team-b-avatar' },
+  { user_id: 'c', username: 'team-c' },
+]
+const teamLeagueData = {
+  ...leagueData,
+  rosters,
+  users,
+  players: labelPlayersByRoster({
+    ...leagueData.players,
+    q1: { ...leagueData.players.q1, team: 'BUF' },
+    q2: { ...leagueData.players.q2, team: 'KC' },
+    wr: { full_name: 'Receiver', position: 'WR', team: 'SEA' },
+    te: { full_name: 'Tight End', position: 'TE', team: 'BAL' },
+    k: { full_name: 'Kicker', position: 'K', team: 'DAL' },
+  }, rosters, users),
+}
+
+test('lists every league team and displays NFL teams, preferred team names, and available avatars', () => {
+  render(<Dashboard leagueData={teamLeagueData} />)
+
+  const teamSelect = screen.getByRole('combobox', { name: 'League team' })
+  expect([...teamSelect.options].map((option) => option.textContent)).toEqual([
+    'All teams', 'Team A', 'Team B', 'team-c', 'Team 4', 'Free Agents/Waivers',
+  ])
+  expect(screen.getByRole('columnheader', { name: 'NFL team' })).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: 'League team' })).toBeTruthy()
+  expect(row('Quarterback One').getByText('BUF')).toBeTruthy()
+  expect(row('Quarterback One').getByText('Team A')).toBeTruthy()
+  expect(row('Quarterback One').getByRole('presentation').getAttribute('src')).toBe('https://example.com/team-a.png')
+  expect(row('Quarterback Two').getByRole('presentation').getAttribute('src')).toBe('https://sleepercdn.com/avatars/thumbs/team-b-avatar')
+  expect(row('Kicker').getByText('Team 4')).toBeTruthy()
+  expect(row('Kicker').queryByRole('presentation')).toBeNull()
+  expect(row('Quarterback Three').getByText('Free Agent / Waivers')).toBeTruthy()
+  expect(row('Quarterback Three').getByText('N/A')).toBeTruthy()
+  expect(row('Quarterback Three').queryByRole('presentation')).toBeNull()
+  fireEvent.change(teamSelect, { target: { value: '1' } })
+  expect(playerOrder()).toEqual(expect.arrayContaining(['Quarterback One', 'Running Back One', 'Receiver', 'Tight End']))
+  expect(playerOrder()).toHaveLength(4)
+  fireEvent.change(teamSelect, { target: { value: '2' } })
+  expect(playerOrder()).toEqual(['Quarterback Two'])
+  fireEvent.change(teamSelect, { target: { value: '3' } })
+  expect(playerOrder()).toEqual([])
+  expect(screen.getByText('No players found for these filters.')).toBeTruthy()
+  fireEvent.change(teamSelect, { target: { value: '4' } })
+  expect(playerOrder()).toEqual(['Kicker'])
+})
+
+test.each(['QB', 'RB', 'WR', 'TE', 'K'])('filters the player table by %s using the dropdown', (position) => {
+  render(<Dashboard leagueData={teamLeagueData} />)
+  fireEvent.change(screen.getByLabelText('Position'), { target: { value: position } })
+  const rows = within(screen.getByRole('table', { name: 'Player values' })).getAllByRole('row').slice(1)
+  expect(rows.length).toBeGreaterThan(0)
+  rows.forEach((item) => expect(within(item).getByText(position)).toBeTruthy())
+})
+
+test('intersects team and position filters while preserving sorting, replacement method, and summaries', () => {
+  render(<Dashboard leagueData={teamLeagueData} />)
+  const summaries = screen.getByRole('region', { name: 'Summary insights' })
+  fireEvent.change(screen.getByLabelText('Replacement-level method'), { target: { value: 'free-agent' } })
+  const summaryBeforeFiltering = summaries.textContent
+  fireEvent.click(screen.getByRole('button', { name: 'Fantasy points' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Fantasy points' }))
+  const teamSelect = screen.getByLabelText('League team')
+  const positionSelect = screen.getByLabelText('Position')
+
+  fireEvent.change(teamSelect, { target: { value: '1' } })
+  expect(playerOrder()).toEqual(['Running Back One', 'Quarterback One', 'Receiver', 'Tight End'])
+  fireEvent.change(positionSelect, { target: { value: 'QB' } })
+  expect(playerOrder()).toEqual(['Quarterback One'])
+  expect(row('Quarterback One').getByText('60.00')).toBeTruthy()
+  expect(row('Quarterback One').getByText('30.00')).toBeTruthy()
+  fireEvent.change(teamSelect, { target: { value: 'free-agent' } })
+  expect(playerOrder()).toEqual(['Quarterback Three', 'Unknown Player'])
+  fireEvent.change(positionSelect, { target: { value: 'RB' } })
+  expect(playerOrder()).toEqual(['Running Back Two'])
+  fireEvent.change(positionSelect, { target: { value: 'All' } })
+  expect(playerOrder()).toEqual(['Quarterback Three', 'Running Back Two', 'Unknown Player'])
+  fireEvent.change(teamSelect, { target: { value: 'All' } })
+  expect(playerOrder()[0]).toBe('Quarterback Three')
+  expect(playerOrder().at(-1)).toBe('Kicker')
+  expect(screen.getByRole('columnheader', { name: 'Fantasy points' }).getAttribute('aria-sort')).toBe('ascending')
+  expect(screen.getByLabelText('Replacement-level method').value).toBe('free-agent')
+  expect(summaries.textContent).toBe(summaryBeforeFiltering)
 })

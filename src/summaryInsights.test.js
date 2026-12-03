@@ -50,11 +50,28 @@ test('sums team aggregates and finds the strongest positional surplus over leagu
     value: 4,
     team: { name: 'Team A' },
   })
+
   expect(result.positionalAdvantages.vors).toMatchObject({
     position: 'QB',
     value: 3.5,
     team: { name: 'Team A' },
   })
+})
+
+test('prefers Sleeper team names for team rankings and positional advantages', () => {
+  const result = calculateSummaryInsights(players, [
+    { roster_id: 1, owner_id: 'a' },
+    { roster_id: 2, owner_id: 'b' },
+  ], [
+    { user_id: 'a', display_name: 'Owner A', metadata: { team_name: 'Team A' } },
+    { user_id: 'b', username: 'owner-b', metadata: { team_name: 'Team B' } },
+  ])
+
+  expect(result.topTeams.vorp).toMatchObject([
+    { name: 'Team B', vorp: 17 },
+    { name: 'Team A', vorp: 14 },
+  ])
+  expect(result.positionalAdvantages.vorp.team.name).toBe('Team A')
 })
 
 test('counts empty positions as zero when finding positional advantages', () => {
