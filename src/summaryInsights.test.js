@@ -171,6 +171,48 @@ test('excludes unmeasured populated positions but includes empty teams in edge a
   expect(calculateSummaryInsights(players.slice(1), rosters, [], ['QB']).positionalEdges.QB).toBeNull()
 })
 
+test('excludes reserve and taxi players from starters without changing quick-hit aggregates', () => {
+  const result = calculateSummaryInsights([
+    { id: 'a1', position: 'RB', teamId: '1', vorpPerGame: 10, vorp: 10, vors: 10 },
+    { id: 'a2', position: 'RB', teamId: '1', vorpPerGame: 9, vorp: 9, vors: 9 },
+    { id: 'b1', position: 'RB', teamId: '2', vorpPerGame: 8, vorp: 8, vors: 8 },
+    { id: 'b2', position: 'RB', teamId: '2', vorpPerGame: 7, vorp: 7, vors: 7 },
+    { id: '42', position: 'RB', teamId: '2', vorpPerGame: 100, vorp: 100, vors: 100 },
+    { id: 'taxi', position: 'RB', teamId: '2', vorpPerGame: 90, vorp: 90, vors: 90 },
+  ], [
+    { roster_id: 1 },
+    { roster_id: 2, reserve: [42], taxi: ['taxi'] },
+  ], [], ['RB', 'FLEX'])
+
+  expect(result.positionalEdges.RB).toMatchObject({
+    team: { id: '1' }, total: 19, leagueAverage: 17, value: 2,
+  })
+  expect(result.topTeams.vorp[0]).toMatchObject({ id: '2', vorp: 205 })
+  expect(result.positionalAdvantages.vorp).toMatchObject({
+    position: 'RB', team: { id: '2' }, value: 93,
+  })
+})
+
+test('checks positional data availability using only eligible players', () => {
+  const rosters = [
+    { roster_id: 1 },
+    { roster_id: 2, reserve: ['reserved'] },
+    { roster_id: 3, taxi: ['taxi'] },
+  ]
+  const players = [
+    { id: 'active', position: 'QB', teamId: '1', vorpPerGame: -4 },
+    { id: 'unmeasured', position: 'QB', teamId: '2', vorpPerGame: null },
+    { id: 'reserved', position: 'QB', teamId: '2', vorpPerGame: 50 },
+    { id: 'taxi', position: 'QB', teamId: '3', vorpPerGame: 40 },
+  ]
+  const result = calculateSummaryInsights(players, rosters, [], ['QB'])
+
+  expect(result.positionalEdges.QB).toMatchObject({
+    team: { id: '3' }, total: 0, leagueAverage: -2, value: 2,
+  })
+  expect(calculateSummaryInsights(players.slice(1), rosters, [], ['QB']).positionalEdges.QB).toBeNull()
+})
+
 test('sums team aggregates and finds the strongest positional surplus over league average', () => {
   const result = calculateSummaryInsights(players, [
     { roster_id: 1, owner_id: 'a' },

@@ -133,7 +133,15 @@ export function calculateSummaryInsights(players, rosters = [], users = [], rost
     }
   })
 
-  const startersByTeam = teams.map((team) => getStarters(team.members, rosterSettings))
+  const eligibleMembersByTeam = teams.map((team, index) => {
+    const roster = rosters[index]
+    const excludedIds = new Set([
+      ...(Array.isArray(roster.reserve) ? roster.reserve : []),
+      ...(Array.isArray(roster.taxi) ? roster.taxi : []),
+    ].map(String))
+    return team.members.filter((player) => player.id == null || !excludedIds.has(String(player.id)))
+  })
+  const startersByTeam = eligibleMembersByTeam.map((members) => getStarters(members, rosterSettings))
   const positionalEdges = Object.fromEntries(POSITIONS.map((position) => {
     if (!rosterSettings.some((slot) =>
       Object.hasOwn(STARTER_SLOT_POSITIONS, slot) && STARTER_SLOT_POSITIONS[slot].includes(position))) {
@@ -141,7 +149,7 @@ export function calculateSummaryInsights(players, rosters = [], users = [], rost
     }
 
     const totals = teamAggregates.map((team, index) => {
-      const members = teams[index].members.filter((player) => player.position === position)
+      const members = eligibleMembersByTeam[index].filter((player) => player.position === position)
       const measured = members.some((player) => Number.isFinite(player.vorpPerGame))
       return {
         team,
