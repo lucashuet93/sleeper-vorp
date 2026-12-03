@@ -1,18 +1,76 @@
+import { STARTER_SLOT_POSITIONS } from './vors.js'
+
 const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K']
 const METRICS = ['vorp', 'vors']
 const PLAYER_METRICS = [...METRICS, 'vorpPerGame', 'vorsPerGame']
 const TOP_COUNT = 3
+const POSITIONAL_TOP_COUNT = 10
+const TOP_PLAYER_COUNT = 25
 
-function rank(entries, metric) {
+function rank(entries, metric, count = TOP_COUNT) {
   return entries
     .filter((entry) => Number.isFinite(entry[metric]))
     .sort((left, right) => right[metric] - left[metric])
-    .slice(0, TOP_COUNT)
+    .slice(0, count)
 }
 
 function sum(entries, metric) {
   const values = entries.map((entry) => entry[metric]).filter(Number.isFinite)
   return values.length ? values.reduce((total, value) => total + value, 0) : null
+}
+
+function getStarters(members, rosterSettings) {
+  const slots = rosterSettings
+    .filter((slot) => Object.hasOwn(STARTER_SLOT_POSITIONS, slot))
+    .sort((left, right) =>
+      STARTER_SLOT_POSITIONS[left].length - STARTER_SLOT_POSITIONS[right].length ||
+      left.localeCompare(right))
+  const assigned = Array(slots.length).fill(null)
+
+  function assign(player, visited) {
+    for (let index = 0; index < slots.length; index += 1) {
+      if (visited.has(index) || !STARTER_SLOT_POSITIONS[slots[index]].includes(player.position)) continue
+      visited.add(index)
+      if (assigned[index] == null || assign(assigned[index], visited)) {
+        assigned[index] = player
+        return true
+      }
+    }
+    return false
+  }
+
+  // Ranked augmenting paths select the highest-value feasible set, filling even negative-value slots.
+  rank(members, 'vorpPerGame', members.length).forEach((player) => assign(player, new Set()))
+  return assigned.filter(Boolean)
+}
+
+function getTierProfile(players, position) {
+  const positionPlayers = players.filter((player) => player.position === position)
+  const topVorp = rank(positionPlayers, 'vorpPerGame', POSITIONAL_TOP_COUNT)
+  const topVors = rank(positionPlayers, 'vorsPerGame', POSITIONAL_TOP_COUNT)
+  const vorpDropoff = topVorp.length === POSITIONAL_TOP_COUNT
+    ? topVorp[0].vorpPerGame - topVorp.at(-1).vorpPerGame
+    : null
+  const vorsDropoff = topVors.length === POSITIONAL_TOP_COUNT
+    ? topVors[0].vorsPerGame - topVors.at(-1).vorsPerGame
+    : null
+  const relativeDropoff = vorpDropoff == null
+    ? null
+    : vorpDropoff / Math.max(Math.abs(topVorp[0].vorpPerGame), 1)
+
+  return {
+    averageVorpPerGame: topVorp.length
+      ? topVorp.reduce((total, player) => total + player.vorpPerGame, 0) / topVorp.length
+      : null,
+    averageVorsPerGame: topVors.length
+      ? topVors.reduce((total, player) => total + player.vorsPerGame, 0) / topVors.length
+      : null,
+    vorpDropoff,
+    vorsDropoff,
+    label: relativeDropoff == null
+      ? 'Insufficient data'
+      : relativeDropoff >= 0.25 ? 'Top-heavy position' : 'Flat top tier',
+  }
 }
 
 export function getLeagueTeams(rosters = [], users = []) {
@@ -37,7 +95,7 @@ export function getLeagueTeams(rosters = [], users = []) {
   })
 }
 
-export function calculateSummaryInsights(players, rosters = [], users = []) {
+export function calculateSummaryInsights(players, rosters = [], users = [], rosterSettings = []) {
   const teamsByRosterId = new Map()
   const teamsByOwnerId = new Map()
   const teams = getLeagueTeams(rosters, users).map((team) => ({ ...team, members: [] }))
@@ -75,6 +133,49 @@ export function calculateSummaryInsights(players, rosters = [], users = []) {
     }
   })
 
+  const eligibleMembersByTeam = teams.map((team, index) => {
+    const roster = rosters[index]
+    const excludedIds = new Set([
+      ...(Array.isArray(roster.reserve) ? roster.reserve : []),
+      ...(Array.isArray(roster.taxi) ? roster.taxi : []),
+    ].map(String))
+    return team.members.filter((player) => player.id == null || !excludedIds.has(String(player.id)))
+  })
+  const startersByTeam = eligibleMembersByTeam.map((members) => getStarters(members, rosterSettings))
+  const positionalEdges = Object.fromEntries(POSITIONS.map((position) => {
+    if (!rosterSettings.some((slot) =>
+      Object.hasOwn(STARTER_SLOT_POSITIONS, slot) && STARTER_SLOT_POSITIONS[slot].includes(position))) {
+      return [position, null]
+    }
+
+    const totals = teamAggregates.map((team, index) => {
+      const members = eligibleMembersByTeam[index].filter((player) => player.position === position)
+      const measured = members.some((player) => Number.isFinite(player.vorpPerGame))
+      return {
+        team,
+        value: members.length && !measured
+          ? null
+          : sum(startersByTeam[index].filter((player) => player.position === position), 'vorpPerGame') ?? 0,
+        measured,
+      }
+    })
+    if (!totals.some(({ measured }) => measured)) return [position, null]
+
+    const availableTotals = totals.filter(({ value }) => Number.isFinite(value))
+    const average = availableTotals.reduce((total, entry) => total + entry.value, 0) / availableTotals.length
+    const leading = availableTotals.reduce((best, entry) =>
+      best == null || entry.value > best.value ? entry : best, null)
+    return [position, leading
+      ? {
+          position,
+          team: { id: leading.team.id, name: leading.team.name },
+          value: leading.value - average,
+          total: leading.value,
+          leagueAverage: average,
+        }
+      : null]
+  }))
+
   const positionalAdvantages = Object.fromEntries(
     METRICS.map((metric) => {
       let largest = null
@@ -100,6 +201,11 @@ export function calculateSummaryInsights(players, rosters = [], users = []) {
   )
 
   return {
+    top25Overall: rank(players, 'vorpPerGame', TOP_PLAYER_COUNT),
+    tierProfiles: Object.fromEntries(
+      POSITIONS.map((position) => [position, getTierProfile(players, position)]),
+    ),
+    positionalEdges,
     topPlayers: Object.fromEntries(
       PLAYER_METRICS.map((metric) => [metric, rank(players, metric)]),
     ),
