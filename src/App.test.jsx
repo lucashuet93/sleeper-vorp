@@ -69,7 +69,7 @@ test('loads and refreshes the dashboard, retaining the last successful data on f
     fireEvent.change(within(dashboard).getByLabelText('League team'), { target: { value: '1' } })
     expect(within(values()).queryByText('Second QB')).toBeNull()
     fireEvent.change(within(dashboard).getByLabelText('Replacement-level method'), { target: { value: 'free-agent' } })
-    fireEvent.click(within(dashboard).getByRole('button', { name: 'Fantasy points' }))
+    fireEvent.click(within(dashboard).getByRole('button', { name: 'FP' }))
 
     version = 2
     pending = true
@@ -85,7 +85,7 @@ test('loads and refreshes the dashboard, retaining the last successful data on f
     expect(within(values()).getByText('Team')).toBeTruthy()
     expect(within(values()).queryByText('Second QB')).toBeNull()
     expect(within(dashboard).getByLabelText('Replacement-level method').value).toBe('free-agent')
-    expect(within(values()).getByRole('columnheader', { name: 'Fantasy points' }).getAttribute('aria-sort')).toBe('descending')
+    expect(within(values()).getByRole('columnheader', { name: 'FP' }).getAttribute('aria-sort')).toBe('descending')
     expect(within(within(dashboard).getByRole('table', { name: 'Top players overall by VORP' })).getByText('150.00')).toBeTruthy()
     expect(global.fetch.mock.calls.filter(([url]) => url.endsWith('/players/nfl'))).toHaveLength(2)
     expect(global.fetch.mock.calls.filter(([url]) => url.includes('/stats/nfl/'))).toHaveLength(2)
