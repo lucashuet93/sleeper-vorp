@@ -186,6 +186,48 @@ test('displays overall and positional player rankings, team totals, and position
     .toContain('Team A at QB')
 })
 
+test('displays the top 25, per-position tier profiles, and team positional edges', () => {
+  const players = Object.fromEntries(
+    ['QB', 'RB'].flatMap((position) => Array.from({ length: 10 }, (_, index) => {
+      const id = `${position.toLowerCase()}${index}`
+      const rosterId = index % 2 + 1
+      return [id, {
+        full_name: `${position} Player ${index}`,
+        position,
+        team: 'NFL',
+        stats: {
+          ...(position === 'QB' ? { pass_yd: 100 + index * 10 } : { rush_yd: 100 + index * 10 }),
+          gp: 10,
+        },
+        roster: { rosterId, ownerId: rosterId === 1 ? 'a' : 'b' },
+      }]
+    })),
+  )
+  render(<Dashboard leagueData={{
+    ...leagueData,
+    league: { total_rosters: 2 },
+    rosterSettings: ['QB', 'RB'],
+    rosters: [
+      { roster_id: 1, owner_id: 'a' },
+      { roster_id: 2, owner_id: 'b' },
+    ],
+    users: [
+      { user_id: 'a', metadata: { team_name: 'Team A' } },
+      { user_id: 'b', metadata: { team_name: 'Team B' } },
+    ],
+    players,
+  }} />)
+
+  const section = screen.getByRole('region', { name: 'Positional Insights' })
+  const top25 = within(section).getByRole('table', { name: 'Top 25 Overall (VORP/G)' })
+  expect(within(top25).getAllByRole('row')).toHaveLength(21)
+  expect(within(top25).getByRole('columnheader', { name: 'VORS/G' })).toBeTruthy()
+  expect(within(top25).getAllByRole('row')[1].textContent).toContain('NFL')
+  expect(within(top25).getAllByRole('row')[1].textContent).toContain('Team B')
+  expect(within(section).getByLabelText('QB tier profile').textContent).toContain('Top 10 avg VORP/G')
+  expect(within(section).getByLabelText('RB team positional edge').textContent).toContain('Edge')
+})
+
 const rosters = [
   { roster_id: 1, owner_id: 'a', players: ['q1', 'r1'], reserve: ['te'], taxi: ['wr'] },
   { roster_id: 2, owner_id: 'b', players: ['q2'] },
@@ -218,8 +260,9 @@ test('lists every league team and displays NFL teams, preferred team names, and 
   expect([...teamSelect.options].map((option) => option.textContent)).toEqual([
     'All teams', 'Team A', 'Team B', 'team-c', 'Team 4', 'Free Agents/Waivers',
   ])
-  expect(screen.getByRole('columnheader', { name: 'NFL team' })).toBeTruthy()
-  expect(screen.getByRole('columnheader', { name: 'League team' })).toBeTruthy()
+  const playerTable = within(screen.getByRole('table', { name: 'Player values' }))
+  expect(playerTable.getByRole('columnheader', { name: 'NFL team' })).toBeTruthy()
+  expect(playerTable.getByRole('columnheader', { name: 'League team' })).toBeTruthy()
   expect(row('Quarterback One').getByText('BUF')).toBeTruthy()
   expect(row('Quarterback One').getByText('Team A')).toBeTruthy()
   expect(row('Quarterback One').getByRole('presentation').getAttribute('src')).toBe('https://example.com/team-a.png')

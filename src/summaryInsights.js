@@ -2,17 +2,48 @@ const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K']
 const METRICS = ['vorp', 'vors']
 const PLAYER_METRICS = [...METRICS, 'vorpPerGame', 'vorsPerGame']
 const TOP_COUNT = 3
+const POSITIONAL_TOP_COUNT = 10
+const TOP_PLAYER_COUNT = 25
 
-function rank(entries, metric) {
+function rank(entries, metric, count = TOP_COUNT) {
   return entries
     .filter((entry) => Number.isFinite(entry[metric]))
     .sort((left, right) => right[metric] - left[metric])
-    .slice(0, TOP_COUNT)
+    .slice(0, count)
 }
 
 function sum(entries, metric) {
   const values = entries.map((entry) => entry[metric]).filter(Number.isFinite)
   return values.length ? values.reduce((total, value) => total + value, 0) : null
+}
+
+function getTierProfile(players, position) {
+  const positionPlayers = players.filter((player) => player.position === position)
+  const topVorp = rank(positionPlayers, 'vorpPerGame', POSITIONAL_TOP_COUNT)
+  const topVors = rank(positionPlayers, 'vorsPerGame', POSITIONAL_TOP_COUNT)
+  const vorpDropoff = topVorp.length === POSITIONAL_TOP_COUNT
+    ? topVorp[0].vorpPerGame - topVorp.at(-1).vorpPerGame
+    : null
+  const vorsDropoff = topVors.length === POSITIONAL_TOP_COUNT
+    ? topVors[0].vorsPerGame - topVors.at(-1).vorsPerGame
+    : null
+  const relativeDropoff = vorpDropoff == null
+    ? null
+    : vorpDropoff / Math.max(Math.abs(topVorp[0].vorpPerGame), 1)
+
+  return {
+    averageVorpPerGame: topVorp.length
+      ? topVorp.reduce((total, player) => total + player.vorpPerGame, 0) / topVorp.length
+      : null,
+    averageVorsPerGame: topVors.length
+      ? topVors.reduce((total, player) => total + player.vorsPerGame, 0) / topVors.length
+      : null,
+    vorpDropoff,
+    vorsDropoff,
+    label: relativeDropoff == null
+      ? 'Insufficient data'
+      : relativeDropoff >= 0.25 ? 'Top-heavy position' : 'Flat top tier',
+  }
 }
 
 export function getLeagueTeams(rosters = [], users = []) {
@@ -37,7 +68,7 @@ export function getLeagueTeams(rosters = [], users = []) {
   })
 }
 
-export function calculateSummaryInsights(players, rosters = [], users = []) {
+export function calculateSummaryInsights(players, rosters = [], users = [], rosterSettings = []) {
   const teamsByRosterId = new Map()
   const teamsByOwnerId = new Map()
   const teams = getLeagueTeams(rosters, users).map((team) => ({ ...team, members: [] }))
@@ -75,6 +106,47 @@ export function calculateSummaryInsights(players, rosters = [], users = []) {
     }
   })
 
+  const starterSlotsByPosition = Object.fromEntries(
+    POSITIONS.map((position) => [
+      position,
+      rosterSettings.filter((slot) => slot === position).length,
+    ]),
+  )
+  const positionalEdges = Object.fromEntries(POSITIONS.map((position) => {
+    const starterSlots = starterSlotsByPosition[position]
+    if (starterSlots === 0) return [position, null]
+
+    const totals = teamAggregates.map((team, index) => {
+      const starters = rank(
+        teams[index].members.filter((player) => player.position === position),
+        'vorpPerGame',
+        starterSlots,
+      )
+      return {
+        team,
+        value: sum(starters, 'vorpPerGame') ?? 0,
+        measured: teams[index].members.some((player) =>
+          player.position === position && Number.isFinite(player.vorpPerGame)),
+      }
+    })
+    if (!totals.some(({ measured }) => measured)) return [position, null]
+
+    const average = totals.length
+      ? totals.reduce((total, entry) => total + entry.value, 0) / totals.length
+      : null
+    const leading = totals.reduce((best, entry) =>
+      best == null || entry.value > best.value ? entry : best, null)
+    return [position, leading
+      ? {
+          position,
+          team: { id: leading.team.id, name: leading.team.name },
+          value: leading.value - average,
+          total: leading.value,
+          leagueAverage: average,
+        }
+      : null]
+  }))
+
   const positionalAdvantages = Object.fromEntries(
     METRICS.map((metric) => {
       let largest = null
@@ -100,6 +172,11 @@ export function calculateSummaryInsights(players, rosters = [], users = []) {
   )
 
   return {
+    top25Overall: rank(players, 'vorpPerGame', TOP_PLAYER_COUNT),
+    tierProfiles: Object.fromEntries(
+      POSITIONS.map((position) => [position, getTierProfile(players, position)]),
+    ),
+    positionalEdges,
     topPlayers: Object.fromEntries(
       PLAYER_METRICS.map((metric) => [metric, rank(players, metric)]),
     ),

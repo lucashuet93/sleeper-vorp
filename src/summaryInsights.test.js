@@ -31,6 +31,70 @@ test('ranks per-game player metrics independently of total and team values', () 
   expect(result.topTeams.vorp[0].vorp).toBe(14)
 })
 
+test('builds the top 25 and positional tier profiles from per-game rankings', () => {
+  const players = Array.from({ length: 30 }, (_, index) => ({
+    id: `qb-${index}`,
+    position: 'QB',
+    vorpPerGame: 30 - index,
+    vorsPerGame: 60 - index * 2,
+  }))
+  players.push(...Array.from({ length: 10 }, (_, index) => ({
+    id: `rb-${index}`,
+    position: 'RB',
+    vorpPerGame: 1,
+    vorsPerGame: 2,
+  })))
+
+  const result = calculateSummaryInsights(players)
+  expect(result.top25Overall).toHaveLength(25)
+  expect(result.top25Overall[0].id).toBe('qb-0')
+  expect(result.top25Overall.at(-1).id).toBe('qb-24')
+  expect(result.tierProfiles.QB).toMatchObject({
+    averageVorpPerGame: 25.5,
+    averageVorsPerGame: 51,
+    vorpDropoff: 9,
+    vorsDropoff: 18,
+    label: 'Top-heavy position',
+  })
+  expect(result.tierProfiles.RB).toMatchObject({
+    averageVorpPerGame: 1,
+    averageVorsPerGame: 2,
+    vorpDropoff: 0,
+    vorsDropoff: 0,
+    label: 'Flat top tier',
+  })
+  expect(result.tierProfiles.TE).toMatchObject({
+    vorpDropoff: null,
+    vorsDropoff: null,
+    label: 'Insufficient data',
+  })
+})
+
+test('finds team positional edges from the best per-game starters at each position', () => {
+  const result = calculateSummaryInsights([
+    { id: 'a1', position: 'RB', teamId: '1', vorpPerGame: 10 },
+    { id: 'a2', position: 'RB', teamId: '1', vorpPerGame: 8 },
+    { id: 'a3', position: 'RB', teamId: '1', vorpPerGame: 7 },
+    { id: 'b1', position: 'RB', teamId: '2', vorpPerGame: 3 },
+    { id: 'b2', position: 'RB', teamId: '2', vorpPerGame: 2 },
+  ], [
+    { roster_id: 1, owner_id: 'a' },
+    { roster_id: 2, owner_id: 'b' },
+  ], [
+    { user_id: 'a', metadata: { team_name: 'Team A' } },
+    { user_id: 'b', metadata: { team_name: 'Team B' } },
+  ], ['RB'])
+
+  expect(result.positionalEdges.RB).toEqual({
+    position: 'RB',
+    team: { id: '1', name: 'Team A' },
+    total: 10,
+    leagueAverage: 6.5,
+    value: 3.5,
+  })
+  expect(result.positionalEdges.QB).toBeNull()
+})
+
 test('sums team aggregates and finds the strongest positional surplus over league average', () => {
   const result = calculateSummaryInsights(players, [
     { roster_id: 1, owner_id: 'a' },
