@@ -1,6 +1,6 @@
 const SUPPORTED_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K']
 
-const STARTER_SLOT_POSITIONS = {
+export const STARTER_SLOT_POSITIONS = {
   QB: ['QB'],
   RB: ['RB'],
   WR: ['WR'],

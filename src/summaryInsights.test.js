@@ -95,6 +95,82 @@ test('finds team positional edges from the best per-game starters at each positi
   expect(result.positionalEdges.QB).toBeNull()
 })
 
+test('includes shared-slot starters once when calculating positional edges', () => {
+  const result = calculateSummaryInsights([
+    { id: 'a1', position: 'RB', teamId: '1', vorpPerGame: 10 },
+    { id: 'a2', position: 'RB', teamId: '1', vorpPerGame: 9 },
+    { id: 'b1', position: 'RB', teamId: '2', vorpPerGame: 11 },
+    { id: 'b2', position: 'RB', teamId: '2', vorpPerGame: 1 },
+  ], [{ roster_id: 1 }, { roster_id: 2 }], [], ['RB', 'FLEX', 'BN'])
+
+  expect(result.positionalEdges.RB).toMatchObject({
+    team: { id: '1' }, total: 19, leagueAverage: 15.5, value: 3.5,
+  })
+})
+
+test('reassigns overlapping shared slots and fills them with eligible players only', () => {
+  const players = [
+    { id: 'rb', position: 'RB', teamId: '1', vorpPerGame: 10 },
+    { id: 'te', position: 'TE', teamId: '1', vorpPerGame: 9 },
+    { id: 'qb', position: 'QB', teamId: '1', vorpPerGame: 8 },
+    { id: 'wr', position: 'WR', teamId: '1', vorpPerGame: 7 },
+    { id: 'k', position: 'K', teamId: '1', vorpPerGame: 20 },
+  ]
+  const slots = ['FLEX', 'WRRB_FLEX', 'SUPER_FLEX', 'BN']
+  const result = calculateSummaryInsights(players, [{ roster_id: 1 }], [], slots)
+  const reversed = calculateSummaryInsights(players, [{ roster_id: 1 }], [], [...slots].reverse())
+
+  expect(result.positionalEdges).toEqual(reversed.positionalEdges)
+  expect(result.positionalEdges.RB.total).toBe(10)
+  expect(result.positionalEdges.TE.total).toBe(9)
+  expect(result.positionalEdges.QB.total).toBe(8)
+  expect(result.positionalEdges.WR.total).toBe(0)
+  expect(result.positionalEdges.K).toBeNull()
+})
+
+test('uses negative starters and does not count a player twice across slots', () => {
+  const result = calculateSummaryInsights([
+    { id: 'rb', position: 'RB', teamId: '1', vorpPerGame: -4 },
+    { id: 'wr', position: 'WR', teamId: '1', vorpPerGame: -5 },
+  ], [{ roster_id: 1 }], [], ['RB', 'FLEX', 'SUPER_FLEX'])
+
+  expect(result.positionalEdges.RB.total).toBe(-4)
+  expect(result.positionalEdges.WR.total).toBe(-5)
+})
+
+test('uses eligible receiving-flex players and retains partially measured positions', () => {
+  const result = calculateSummaryInsights([
+    { id: 'a1', position: 'TE', teamId: '1', vorpPerGame: 3 },
+    { id: 'a2', position: 'TE', teamId: '1', vorpPerGame: null },
+    { id: 'b1', position: 'RB', teamId: '2', vorpPerGame: 20 },
+    { id: 'b2', position: 'WR', teamId: '2', vorpPerGame: 2 },
+  ], [{ roster_id: 1 }, { roster_id: 2 }], [], ['REC_FLEX'])
+
+  expect(result.positionalEdges.TE).toMatchObject({
+    team: { id: '1' }, total: 3, leagueAverage: 1.5, value: 1.5,
+  })
+  expect(result.positionalEdges.WR).toMatchObject({
+    team: { id: '2' }, total: 2, leagueAverage: 1, value: 1,
+  })
+  expect(result.positionalEdges.RB).toBeNull()
+})
+
+test('excludes unmeasured populated positions but includes empty teams in edge averages', () => {
+  const rosters = [{ roster_id: 1 }, { roster_id: 2 }, { roster_id: 3 }]
+  const players = [
+    { id: 'a', position: 'QB', teamId: '1', vorpPerGame: -4 },
+    { id: 'b', position: 'QB', teamId: '2', vorpPerGame: null },
+  ]
+  const result = calculateSummaryInsights(players, rosters, [], ['QB'])
+
+  expect(result.positionalEdges.QB).toMatchObject({
+    team: { id: '3' }, total: 0, leagueAverage: -2, value: 2,
+  })
+  expect(calculateSummaryInsights(players, rosters.slice(0, 2), [], ['QB']).positionalEdges.QB)
+    .toMatchObject({ team: { id: '1' }, total: -4, leagueAverage: -4, value: 0 })
+  expect(calculateSummaryInsights(players.slice(1), rosters, [], ['QB']).positionalEdges.QB).toBeNull()
+})
+
 test('sums team aggregates and finds the strongest positional surplus over league average', () => {
   const result = calculateSummaryInsights(players, [
     { roster_id: 1, owner_id: 'a' },
