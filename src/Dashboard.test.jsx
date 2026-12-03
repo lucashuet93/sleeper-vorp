@@ -211,6 +211,23 @@ const teamLeagueData = {
   }, rosters, users),
 }
 
+test('renders distinct position badges for all supported positions', () => {
+  render(<Dashboard leagueData={teamLeagueData} />)
+
+  const badges = [
+    ['Quarterback One', 'QB', 'text-cyan-300'],
+    ['Running Back One', 'RB', 'text-green-300'],
+    ['Receiver', 'WR', 'text-blue-300'],
+    ['Tight End', 'TE', 'text-violet-300'],
+    ['Kicker', 'K', 'text-amber-300'],
+  ]
+  badges.forEach(([name, position, color]) => {
+    const badge = row(name).getByText(position)
+    expect(badge.className).toContain('rounded-full')
+    expect(badge.className).toContain(color)
+  })
+})
+
 test('lists every league team and displays NFL teams, preferred team names, and available avatars', () => {
   render(<Dashboard leagueData={teamLeagueData} />)
 

@@ -2,8 +2,17 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --color-midnight: #100b1f;
+  --color-surface: #1c1530;
+  --color-surface-raised: #2a2041;
+  --color-surface-hover: #34284e;
+  --color-edge: #504163;
+  --color-neon-cyan: #67e8f9;
+  --color-neon-magenta: #f0abfc;
+  --color-neon-lime: #bef264;
 }
 
 body {
-  @apply bg-slate-50 font-sans text-slate-900 antialiased;
+  @apply bg-midnight font-sans text-slate-100 antialiased;
+  color-scheme: dark;
 }
