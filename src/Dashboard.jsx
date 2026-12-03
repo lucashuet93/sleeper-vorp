@@ -257,35 +257,11 @@ function Dashboard({ leagueData, onRefresh, loading, lastUpdated }) {
           <RankedTable key={metric} title={`Top players overall by ${label}`} entries={insights.topPlayers[metric]} metric={metric} label={label} />
         ))}
         </div>
-        <h3 className="text-xl font-bold tracking-tight">Top players by position</h3>
-        {POSITIONS.map((item) => (
-          <section key={item} aria-label={`Top ${item} players`} className="space-y-3">
-            <h4 className="text-base font-bold text-neon-magenta">{item}</h4>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {PLAYER_METRICS.map(([metric, label]) => (
-              <RankedTable key={metric} title={`Top ${item} players by ${label}`} entries={insights.positionPlayers[item][metric]} metric={metric} label={label} />
-            ))}
-            </div>
-          </section>
-        ))}
         <h3 className="text-xl font-bold tracking-tight">Top teams</h3>
         <div className="grid gap-4 md:grid-cols-2">
         {METRICS.map(([metric, label]) => (
           <RankedTable key={metric} title={`Top teams by ${label}`} entries={insights.topTeams[metric]} metric={metric} label={label} />
         ))}
-        </div>
-        <h3 className="text-xl font-bold tracking-tight">Largest positional advantage</h3>
-        <div className="grid gap-4 md:grid-cols-2">
-        {METRICS.map(([metric, label]) => {
-          const advantage = insights.positionalAdvantages[metric]
-          return (
-            <p key={metric} aria-label={`Largest positional advantage by ${label}`} className="rounded-lg border border-edge bg-surface-raised p-4 text-sm font-medium text-slate-100">
-              {label}: {advantage
-                ? `${advantage.team.name} at ${advantage.position} (${advantage.value.toFixed(2)} above league average)`
-                : 'No team data available.'}
-            </p>
-          )
-        })}
         </div>
       </section>
     </section>

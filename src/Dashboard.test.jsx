@@ -133,8 +133,6 @@ test('displays and sorts per-game values and ranks players without changing seas
   for (const label of ['VORP/G', 'VORS/G']) {
     expect(within(summary.getByRole('table', { name: `Top players overall by ${label}` }))
       .getAllByRole('rowheader')[0].textContent).toBe('Quarterback Three')
-    expect(within(summary.getByRole('table', { name: `Top QB players by ${label}` }))
-      .getAllByRole('rowheader')[0].textContent).toBe('Quarterback Three')
     fireEvent.click(screen.getByRole('button', { name: label }))
     expect(playerOrder()[0]).toBe('Quarterback Three')
     fireEvent.click(screen.getByRole('button', { name: label }))
@@ -148,7 +146,7 @@ test('displays and sorts per-game values and ranks players without changing seas
   expect(row('Quarterback One').getByText('-4.00')).toBeTruthy()
 })
 
-test('displays overall and positional player rankings, team totals, and positional advantage', () => {
+test('displays overall player rankings and team totals', () => {
   const data = {
     ...leagueData,
     league: { total_rosters: 2 },
@@ -181,12 +179,8 @@ test('displays overall and positional player rankings, team totals, and position
     .getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
     'A Quarterback', 'B Running Back', 'B Receiver',
   ])
-  expect(within(summary.getByRole('table', { name: 'Top QB players by VORP' }))
-    .getAllByRole('rowheader').map((header) => header.textContent)[0]).toBe('A Quarterback')
   expect(within(summary.getByRole('table', { name: 'Top teams by VORP' }))
     .getAllByRole('rowheader').map((header) => header.textContent)[0]).toBe('Team B')
-  expect(summary.getByLabelText('Largest positional advantage by VORP').textContent)
-    .toContain('Team A at QB')
 })
 
 test('shows only dark tier profile and team edge tiles above the player table', () => {
@@ -222,7 +216,18 @@ test('shows only dark tier profile and team edge tiles above the player table', 
   }} />)
 
   const section = screen.getByRole('region', { name: 'Positional Insights' })
-  expect(within(section).queryByRole('table', { name: 'Top 25 Overall (VORP/G)' })).toBeNull()
+  expect(screen.queryByRole('table', { name: 'Top 25 Overall (VORP/G)' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Top players by position' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Largest positional advantage' })).toBeNull()
+  for (const position of ['QB', 'RB', 'WR', 'TE', 'K']) {
+    expect(screen.queryByRole('region', { name: `Top ${position} players` })).toBeNull()
+    for (const metric of ['VORP', 'VORS', 'VORP/G', 'VORS/G']) {
+      expect(screen.queryByRole('table', { name: `Top ${position} players by ${metric}` })).toBeNull()
+    }
+  }
+  for (const metric of ['VORP', 'VORS']) {
+    expect(screen.queryByLabelText(`Largest positional advantage by ${metric}`)).toBeNull()
+  }
   expect(within(section).getByLabelText('QB tier profile').textContent).toContain('Top 10 avg VORP/G')
   expect(within(section).getByLabelText('RB team positional edge').textContent).toContain('Edge')
   expect(within(section).getByLabelText('QB tier profile').className).toContain('bg-surface')
